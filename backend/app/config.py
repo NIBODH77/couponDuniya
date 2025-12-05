@@ -5,12 +5,13 @@ class Settings(BaseSettings):
     APP_NAME: str = "CouponAli API"
     DEBUG: bool = True
     # PostgreSQL database connection
-    DATABASE_URL: str = "postgresql+psycopg://coupon:hardik123@127.0.0.1:5432/couponali"
+    # DATABASE_URL: str = "postgresql+psycopg://coupon:localhost:5432/couponali"
+    DATABASE_URL: str ="postgresql+psycopg://postgres@localhost:5432/couponali"
     REDIS_URL: str = "redis://localhost:6379"
     SECRET_KEY: str = "dev-secret"
     JWT_ALGORITHM: str = "HS256"
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440
-    CORS_ORIGINS: str = "http://localhost:3000"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60  # 1 hour
+    CORS_ORIGINS: str = "http://localhost:5000"
     DEFAULT_PASSWORD: str = "hardik123"
     
     # SMS Configuration (MSG91)
@@ -23,7 +24,7 @@ class Settings(BaseSettings):
     # Google OAuth
     GOOGLE_CLIENT_ID: str = ""
     GOOGLE_CLIENT_SECRET: str = ""
-    GOOGLE_REDIRECT_URI: str = "http://localhost:3000/auth/google/callback"
+    GOOGLE_REDIRECT_URI: str = "http://localhost:5000/auth/google/callback"
     
     # Razorpay Payment Gateway
     RAZORPAY_KEY_ID: str = ""

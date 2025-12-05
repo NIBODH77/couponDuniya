@@ -14,7 +14,14 @@ export interface User {
   role: string;
   is_admin?: boolean;
   is_verified?: boolean;
+  is_email_verified?: boolean;
+  is_mobile_verified?: boolean;
+  kyc_status?: string;
+  date_of_birth?: string;
+  gender?: 'male' | 'female' | 'other';
+  referred_by_code?: string;
   created_at?: string;
+  updated_at?: string;
 }
 
 export interface UserProfile extends User {

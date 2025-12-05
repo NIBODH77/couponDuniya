@@ -42,6 +42,17 @@ from .api.v1 import (
     homepage,
     uploads,
 )
+
+
+# Rate limiting middleware using Redis
+from .redis_client import rate_limit, redis_client
+from fastapi import Request, HTTPException
+import time, uuid, logging, os
+from .logging_config import log, with_request_id
+from .metrics import observe_request, set_redis_memory, set_dead_letter
+from .config import get_settings
+
+
 from fastapi.openapi.utils import get_openapi
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import HTMLResponse
@@ -62,30 +73,34 @@ except Exception:
     pass
 
 # CORS - Allow all origins for Replit development
+# app.add_middleware(
+#     CORSMiddleware,
+#     allow_origins=[
+#         "*",
+#         "https://b9df0ce0-80cb-4d8d-83a2-e12bcc6f831c-00-7l6kkbk0zswa.kirk.replit.dev",
+#         "http://localhost:5000",
+#         "http://localhost:3000",
+#         "http://127.0.0.1:5000",
+#         "http://127.0.0.1:3000",
+#         "http://0.0.0.0:5000"
+#     ],
+#     allow_credentials=False,
+#     allow_methods=["*"],
+#     allow_headers=["*"],
+#     expose_headers=["*"],
+# )
+
+
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "*",
-        "https://b9df0ce0-80cb-4d8d-83a2-e12bcc6f831c-00-7l6kkbk0zswa.kirk.replit.dev",
-        "http://localhost:5000",
-        "http://localhost:3000",
-        "http://127.0.0.1:5000",
-        "http://127.0.0.1:3000",
-        "http://0.0.0.0:5000"
-    ],
-    allow_credentials=False,
+    allow_origins=["http://localhost:5000"],
+    allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
-    expose_headers=["*"],
 )
 
-# Rate limiting middleware using Redis
-from .redis_client import rate_limit, redis_client
-from fastapi import Request, HTTPException
-import time, uuid, logging, os
-from .logging_config import log, with_request_id
-from .metrics import observe_request, set_redis_memory, set_dead_letter
-from .config import get_settings
+
 
 settings = get_settings()
 
@@ -291,6 +306,7 @@ GROUP_ORDER = [
     ("Redirects", ["Redirects"]),
     ("Offer Views", ["OfferViews"]),
     ("CMS", ["CMS"]),
+    
 ]
 
 

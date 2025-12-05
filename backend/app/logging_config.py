@@ -28,6 +28,8 @@ if not root.handlers:
 # Convenience logger
 log = logging.getLogger("app")
 
+# Silence SQLAlchemy verbose logging
+logging.getLogger("sqlalchemy.engine").setLevel(logging.WARNING)
 
 def with_request_id(logger: logging.Logger, request_id: str):
     class RequestAdapter(logging.LoggerAdapter):

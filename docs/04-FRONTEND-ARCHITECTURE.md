@@ -151,7 +151,7 @@ frontend/
 - Category navigation
 - "How it works" section
 - Testimonials
-- CTA for signup
+- CTA for couponDuniya signup
 
 **Data Fetched**:
 - Featured merchants

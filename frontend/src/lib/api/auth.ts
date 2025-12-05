@@ -9,6 +9,8 @@ function normalizeUser(u: any): User {
     id: Number(u?.id ?? 0),
     email: u?.email ?? '',
     mobile: u?.mobile ?? undefined,
+    wallet_balance: Number(u?.wallet_balance ?? 0),
+    pending_cashback: Number(u?.pending_cashback ?? 0),
     first_name: first || undefined,
     last_name: last || undefined,
     role: 'customer',
@@ -17,7 +19,7 @@ function normalizeUser(u: any): User {
     kyc_status: 'pending',
     referral_code: u?.referral_code ?? '',
     referred_by_code: undefined,
-    avatar_url: undefined,
+    avatar_url: u?.avatar_url ?? undefined,
     date_of_birth: undefined,
     gender: undefined,
     created_at: new Date().toISOString(),
@@ -99,5 +101,16 @@ export const authAPI = {
 
   verifyEmail: async (token: string): Promise<void> => {
     await apiClient.post('/auth/verify-email', { token });
+  },
+
+  googleAuth: async (code: string): Promise<AuthResponse> => {
+    const response = await apiClient.post('/auth/auth/google', { code });
+    const data = response.data?.data ?? response.data;
+    return {
+      user: normalizeUser(data.user),
+      access_token: data.access_token,
+      refresh_token: data.refresh_token,
+      token_type: data.token_type ?? 'bearer',
+    };
   },
 };

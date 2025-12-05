@@ -1,3 +1,6 @@
+import jwt
+import requests
+import os
 from fastapi import APIRouter, HTTPException, status, Header, Depends
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, EmailStr, Field
@@ -120,7 +123,9 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
             "uuid": str(user.uuid),
             "email": user.email,
             "mobile": user.mobile,
+            "mobile": user.mobile,
             "referral_code": user.referral_code,
+            "avatar_url": user.profile_picture,
         },
     )
 
@@ -168,7 +173,9 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
         "referral_code": user.referral_code,
         "role": user.role,
         "is_admin": user.is_admin,
+        "is_admin": user.is_admin,
         "is_verified": user.is_verified,
+        "avatar_url": user.profile_picture,
     }
 
     session_payload = {"user": user_data, "login_at": int(time.time())}
@@ -185,6 +192,204 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
         }
     }
 
+
+# ---------------------- Google OAuth ----------------------
+
+class GoogleAuth(BaseModel):
+    code: str
+    redirect_uri: str | None = None
+
+@router.post("/auth/google", response_model=dict)
+def google_oauth_login(body: GoogleAuth, db: Session = Depends(get_db)):
+    # Step 1 — Exchange code for Google access token
+    token_request = {
+        "code": body.code,
+        "client_id": settings.GOOGLE_CLIENT_ID,
+        "client_secret": settings.GOOGLE_CLIENT_SECRET,
+        "redirect_uri": body.redirect_uri or settings.GOOGLE_REDIRECT_URI,
+        "grant_type": "authorization_code",
+    }
+
+    try:
+        token_res = requests.post("https://oauth2.googleapis.com/token", data=token_request, timeout=10)
+        token_json = token_res.json()
+
+        if "access_token" not in token_json:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Invalid Google OAuth code: {token_json.get('error_description', 'Unknown error')}"
+            )
+
+        access_token = token_json["access_token"]
+
+        # Step 2 — Fetch Google profile
+        user_res = requests.get(
+            "https://www.googleapis.com/oauth2/v2/userinfo",
+            headers={"Authorization": f"Bearer {access_token}"},
+            timeout=10
+        )
+
+        if user_res.status_code != 200:
+            raise HTTPException(status_code=400, detail="Failed to fetch Google user info")
+
+        user_data = user_res.json()
+
+    except requests.RequestException as e:
+        raise HTTPException(status_code=500, detail=f"Google OAuth request failed: {str(e)}")
+
+    google_id = user_data.get("id")
+    email = user_data.get("email")
+    name = user_data.get("name")
+    picture = user_data.get("picture")
+
+    if not email:
+        raise HTTPException(status_code=400, detail="Google login failed: Email not provided")
+
+    # Step 3 — Check if user exists → if not, create new account
+    user = db.query(User).filter(User.email == email).first()
+
+    if not user:
+        user = User(
+            google_id=google_id,
+            email=email,
+            full_name=name or email.split('@')[0],
+            profile_picture=picture,
+            is_active=True,
+            is_verified=True,
+            referral_code=f"USER{str(uuid.uuid4())[:8].upper()}",
+            role="customer",
+        )
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+    else:
+        # Update existing user with Google info if missing
+        updated = False
+        if not user.google_id:
+            user.google_id = google_id
+            updated = True
+        if picture and user.profile_picture != picture:
+            user.profile_picture = picture
+            updated = True
+        if updated:
+            db.commit()
+
+    # Step 4 — Generate JWT Token (using existing system)
+    access_token = create_access_token(str(user.id))
+    
+    # Create session payload for caching
+    user_data_for_session = {
+        "id": user.id,
+        "uuid": str(user.uuid),
+        "email": user.email,
+        "mobile": user.mobile,
+        "full_name": user.full_name,
+        "wallet_balance": float(user.wallet_balance or 0),
+        "pending_cashback": float(user.pending_cashback or 0),
+        "referral_code": user.referral_code,
+        "role": user.role,
+        "is_admin": user.is_admin,
+        "is_verified": user.is_verified,
+        "avatar_url": user.profile_picture,
+    }
+    session_payload = {"user": user_data_for_session, "login_at": int(time.time()), "login_method": "google"}
+    cache_set(rk("session", access_token), session_payload, 86400) # 24h
+
+    # Step 5 — Return response
+    return {
+        "success": True,
+        "message": "Google login successful",
+        "data": {
+            "access_token": access_token,
+            "refresh_token": f"refresh_{uuid.uuid4()}", # Placeholder for actual refresh token logic
+            "token_type": "bearer",
+            "expires_in": 86400, # Access token expiry
+            "user": {
+                "id": user.id,
+                "email": user.email,
+                "full_name": user.full_name,
+                "avatar_url": user.profile_picture,
+                "google_id": user.google_id,
+                "is_verified": user.is_verified,
+                "role": user.role,
+            }
+        }
+    }
+# ---------------------- Development Testing Endpoint ----------------------
+
+class GoogleTestLogin(BaseModel):
+    email: EmailStr
+    name: str = "Test User"
+
+@router.post("/auth/google/test", response_model=dict)
+def google_test_login(payload: GoogleTestLogin, db: Session = Depends(get_db)):
+    """
+    Development-only endpoint to test Google OAuth flow without actual Google authentication.
+    Only works when DEBUG=True
+    """
+    if not settings.DEBUG:
+        raise HTTPException(
+            status_code=403,
+            detail="This endpoint is only available in development mode"
+        )
+    
+    # Find or create user
+    user = db.query(User).filter(User.email == payload.email).first()
+    
+    if not user:
+        user = User(
+            email=payload.email,
+            full_name=payload.name,
+            is_active=True,
+            is_verified=True,
+            referral_code=f"USER{str(uuid.uuid4())[:8].upper()}",
+            role="customer",
+        )
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+    
+    # Create session
+    access_token = create_access_token(str(user.id))
+    session_key = rk("session", access_token)
+    
+    user_data = {
+        "id": user.id,
+        "uuid": str(user.uuid),
+        "email": user.email,
+        "mobile": user.mobile,
+        "full_name": user.full_name,
+        "wallet_balance": float(user.wallet_balance or 0),
+        "pending_cashback": float(user.pending_cashback or 0),
+        "referral_code": user.referral_code,
+        "role": user.role,
+        "is_admin": user.is_admin,
+        "is_admin": user.is_admin,
+        "is_verified": user.is_verified,
+        "avatar_url": user.profile_picture,
+    }
+    
+    session_payload = {
+        "user": user_data,
+        "login_at": int(time.time()),
+        "login_method": "google_test"
+    }
+    cache_set(session_key, session_payload, 86400)
+    
+    return {
+        "success": True,
+        "message": "Test Google login successful (DEV MODE)",
+        "data": {
+            "access_token": access_token,
+            "refresh_token": f"refresh_{uuid.uuid4()}",
+            "token_type": "bearer",
+            "expires_in": 86400,
+            "user": user_data,
+        }
+    }
+
+
+    
 
 @router.post("/request-otp", response_model=dict)
 def request_otp_endpoint(payload: OTPRequest, db: Session = Depends(get_db)):
@@ -267,7 +472,9 @@ def verify_otp_endpoint(payload: VerifyOTPRequest, db: Session = Depends(get_db)
         "referral_code": user.referral_code,
         "role": user.role,
         "is_admin": user.is_admin,
+        "is_admin": user.is_admin,
         "is_verified": user.is_verified,
+        "avatar_url": user.profile_picture,
     }
 
     session_payload = {"user": user_data, "login_at": int(time.time())}
@@ -371,7 +578,7 @@ def send_verification_email(
     token = generate_verification_token(email)
 
     # Create verification link
-    verification_url = f"http://localhost:3000/auth/verify-email?token={token}"
+    verification_url = f"http://localhost:5000/auth/verify-email?token={token}"
 
     # Send email
     if settings.EMAIL_ENABLED:
@@ -494,5 +701,6 @@ def me(authorization: str | None = Header(None), db: Session = Depends(get_db)):
             "role": user.role,
             "is_admin": user.is_admin,
             "is_verified": user.is_verified,
+            "avatar_url": user.profile_picture,
         }
     }

@@ -14,11 +14,11 @@ if database_url.startswith("postgresql://"):
 if database_url.startswith("sqlite"):
     engine = create_engine(
         database_url, 
-        echo=settings.DEBUG, 
+        echo=False,  # Disable SQLAlchemy query logging
         connect_args={"check_same_thread": False}
     )
 else:
-    engine = create_engine(database_url, echo=settings.DEBUG, pool_pre_ping=True)
+    engine = create_engine(database_url, echo=False, pool_pre_ping=True)  # Disable SQLAlchemy query logging
 
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
 
