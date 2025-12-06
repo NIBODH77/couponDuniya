@@ -317,76 +317,76 @@ def google_oauth_login(body: GoogleAuth, db: Session = Depends(get_db)):
     }
 # ---------------------- Development Testing Endpoint ----------------------
 
-class GoogleTestLogin(BaseModel):
-    email: EmailStr
-    name: str = "Test User"
+# class GoogleTestLogin(BaseModel):
+#     email: EmailStr
+#     name: str = "Test User"
 
-@router.post("/auth/google/test", response_model=dict)
-def google_test_login(payload: GoogleTestLogin, db: Session = Depends(get_db)):
-    """
-    Development-only endpoint to test Google OAuth flow without actual Google authentication.
-    Only works when DEBUG=True
-    """
-    if not settings.DEBUG:
-        raise HTTPException(
-            status_code=403,
-            detail="This endpoint is only available in development mode"
-        )
+# @router.post("/auth/google/test", response_model=dict)
+# def google_test_login(payload: GoogleTestLogin, db: Session = Depends(get_db)):
+#     """
+#     Development-only endpoint to test Google OAuth flow without actual Google authentication.
+#     Only works when DEBUG=True
+#     """
+#     if not settings.DEBUG:
+#         raise HTTPException(
+#             status_code=403,
+#             detail="This endpoint is only available in development mode"
+#         )
     
-    # Find or create user
-    user = db.query(User).filter(User.email == payload.email).first()
+#     # Find or create user
+#     user = db.query(User).filter(User.email == payload.email).first()
     
-    if not user:
-        user = User(
-            email=payload.email,
-            full_name=payload.name,
-            is_active=True,
-            is_verified=True,
-            referral_code=f"USER{str(uuid.uuid4())[:8].upper()}",
-            role="customer",
-        )
-        db.add(user)
-        db.commit()
-        db.refresh(user)
+#     if not user:
+#         user = User(
+#             email=payload.email,
+#             full_name=payload.name,
+#             is_active=True,
+#             is_verified=True,
+#             referral_code=f"USER{str(uuid.uuid4())[:8].upper()}",
+#             role="customer",
+#         )
+#         db.add(user)
+#         db.commit()
+#         db.refresh(user)
     
-    # Create session
-    access_token = create_access_token(str(user.id))
-    session_key = rk("session", access_token)
+#     # Create session
+#     access_token = create_access_token(str(user.id))
+#     session_key = rk("session", access_token)
     
-    user_data = {
-        "id": user.id,
-        "uuid": str(user.uuid),
-        "email": user.email,
-        "mobile": user.mobile,
-        "full_name": user.full_name,
-        "wallet_balance": float(user.wallet_balance or 0),
-        "pending_cashback": float(user.pending_cashback or 0),
-        "referral_code": user.referral_code,
-        "role": user.role,
-        "is_admin": user.is_admin,
-        "is_admin": user.is_admin,
-        "is_verified": user.is_verified,
-        "avatar_url": user.profile_picture,
-    }
+#     user_data = {
+#         "id": user.id,
+#         "uuid": str(user.uuid),
+#         "email": user.email,
+#         "mobile": user.mobile,
+#         "full_name": user.full_name,
+#         "wallet_balance": float(user.wallet_balance or 0),
+#         "pending_cashback": float(user.pending_cashback or 0),
+#         "referral_code": user.referral_code,
+#         "role": user.role,
+#         "is_admin": user.is_admin,
+#         "is_admin": user.is_admin,
+#         "is_verified": user.is_verified,
+#         "avatar_url": user.profile_picture,
+#     }
     
-    session_payload = {
-        "user": user_data,
-        "login_at": int(time.time()),
-        "login_method": "google_test"
-    }
-    cache_set(session_key, session_payload, 86400)
+#     session_payload = {
+#         "user": user_data,
+#         "login_at": int(time.time()),
+#         "login_method": "google_test"
+#     }
+#     cache_set(session_key, session_payload, 86400)
     
-    return {
-        "success": True,
-        "message": "Test Google login successful (DEV MODE)",
-        "data": {
-            "access_token": access_token,
-            "refresh_token": f"refresh_{uuid.uuid4()}",
-            "token_type": "bearer",
-            "expires_in": 86400,
-            "user": user_data,
-        }
-    }
+#     return {
+#         "success": True,
+#         "message": "Test Google login successful (DEV MODE)",
+#         "data": {
+#             "access_token": access_token,
+#             "refresh_token": f"refresh_{uuid.uuid4()}",
+#             "token_type": "bearer",
+#             "expires_in": 86400,
+#             "user": user_data,
+#         }
+#     }
 
 
     
@@ -632,6 +632,57 @@ def verify_email(
             "email": email,
             "is_verified": True
         }
+    }
+
+# ---------------------- Set Password ----------------------
+
+class SetPasswordRequest(BaseModel):
+    password: str
+    confirm_password: str
+
+
+@router.post("/set-password")
+def set_password(
+    payload: SetPasswordRequest,
+    authorization: str = Header(...),
+    db: Session = Depends(get_db)
+):
+    """Allow Google users (or any user) to create/set a password later."""
+
+    # Extract token
+    if not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Invalid token format")
+
+    token = authorization.split(" ")[1]
+
+    # Decode token to get user ID
+    token_payload = decode_token(token)
+    if not token_payload or not token_payload.get("sub"):
+        raise HTTPException(status_code=401, detail="Invalid or expired token")
+    
+    user_id = token_payload.get("sub")
+
+    # Fetch user
+    user = db.query(User).filter(User.id == int(user_id)).first()
+
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    # Validate password fields
+    if payload.password != payload.confirm_password:
+        raise HTTPException(status_code=400, detail="Passwords do not match")
+
+    if len(payload.password) < 6:
+        raise HTTPException(status_code=400, detail="Password must be at least 6 characters long")
+
+    # Save hashed password to DB
+    user.password_hash = get_password_hash(payload.password)
+    db.commit()
+
+    return {
+        "success": True,
+        "message": "Password created successfully. You can now login using email & password.",
+        "user_id": user.id
     }
 
 # ---------------------- Password Reset Flow ----------------------

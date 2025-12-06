@@ -35,7 +35,10 @@ export default function GoogleCallbackPage() {
 
             try {
                 // Send code to backend
-                const redirectUri = `${window.location.origin}/auth/google/callback`;
+                const redirectUri = process.env.NEXT_PUBLIC_GOOGLE_CALLBACK_URL;
+                if (!redirectUri) {
+                    throw new Error("Google callback URI is not configured.");
+                }
                 const response = await apiClient.post("/auth/auth/google", {
                     code,
                     redirect_uri: redirectUri

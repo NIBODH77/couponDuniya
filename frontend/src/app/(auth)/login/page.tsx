@@ -36,8 +36,14 @@ export default function LoginPage() {
 
   const handleGoogleLogin = () => {
     const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
-    const redirectUri = `${window.location.origin}/auth/google/callback`;
+    const redirectUri = process.env.NEXT_PUBLIC_GOOGLE_CALLBACK_URL;
     const scope = "email profile";
+
+    if (!clientId || !redirectUri) {
+      console.error("Google client ID or redirect URI is not configured.");
+      // You might want to show an error to the user here
+      return;
+    }
 
     const googleAuthUrl = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${clientId}&redirect_uri=${redirectUri}&response_type=code&scope=${scope}&access_type=offline&prompt=consent`;
 

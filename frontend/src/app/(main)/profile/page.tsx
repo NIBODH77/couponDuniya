@@ -15,6 +15,7 @@ import { Breadcrumbs } from "@/components/common/Breadcrumbs";
 import { useAuthStore } from "@/store/authStore";
 import { toast } from "@/store/uiStore";
 import { KYC_STATUSES } from "@/lib/constants";
+import apiClient from "@/lib/api/client";
 
 export default function ProfilePage() {
   const { user, updateUser } = useAuthStore();
@@ -57,6 +58,33 @@ export default function ProfilePage() {
       toast.error("Failed to update profile");
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  // Set Password Form
+  const [isSettingPassword, setIsSettingPassword] = useState(false);
+  const {
+    register: registerSetPass,
+    handleSubmit: handleSubmitSetPass,
+    reset: resetSetPass,
+    formState: { errors: errorsSetPass },
+  } = useForm({
+    defaultValues: {
+      password: "",
+      confirm_password: "",
+    },
+  });
+
+  const onSetPassword = async (data: any) => {
+    setIsSettingPassword(true);
+    try {
+      await apiClient.post("/auth/set-password", data);
+      toast.success("Password set successfully");
+      resetSetPass();
+    } catch (error: any) {
+      toast.error(error.response?.data?.detail || "Failed to set password");
+    } finally {
+      setIsSettingPassword(false);
     }
   };
 
@@ -251,6 +279,57 @@ export default function ProfilePage() {
               </div>
 
               <Button>Update Password</Button>
+            </CardContent>
+          </Card>
+
+          <Card className="mt-6">
+            <CardHeader>
+              <CardTitle>Set Password</CardTitle>
+              <CardDescription>
+                Set a password to login with email and password (useful for Google logins)
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={handleSubmitSetPass(onSetPassword)} className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="sp_password">New Password</Label>
+                  <Input
+                    id="sp_password"
+                    type="password"
+                    {...registerSetPass("password", {
+                      required: "Password is required",
+                      minLength: { value: 6, message: "Min 6 chars" }
+                    })}
+                    error={!!errorsSetPass.password}
+                  />
+                  {errorsSetPass.password && <p className="text-xs text-destructive">{errorsSetPass.password.message as string}</p>}
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="sp_confirm_password">Confirm Password</Label>
+                  <Input
+                    id="sp_confirm_password"
+                    type="password"
+                    {...registerSetPass("confirm_password", {
+                      required: "Confirm Password is required",
+                      validate: (val, formValues) => val === formValues.password || "Passwords do not match"
+                    })}
+                    error={!!errorsSetPass.confirm_password}
+                  />
+                  {errorsSetPass.confirm_password && <p className="text-xs text-destructive">{errorsSetPass.confirm_password.message as string}</p>}
+                </div>
+
+                <Button type="submit" disabled={isSettingPassword}>
+                  {isSettingPassword ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Setting Password...
+                    </>
+                  ) : (
+                    "Set Password"
+                  )}
+                </Button>
+              </form>
             </CardContent>
           </Card>
         </TabsContent>
