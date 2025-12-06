@@ -21,6 +21,8 @@ DEBUG = "True"
 APP_NAME = "CouponAli API"
 DATABASE_URL = "sqlite:///./couponali.db"
 NEXT_PUBLIC_API_URL = "/backend-api"
+NEXT_PUBLIC_GOOGLE_CLIENT_ID = "648404285478-6qnpffoeaavpihc14lf8ba1p3l0s09cf.apps.googleusercontent.com"
+GOOGLE_REDIRECT_URI = "https://795a2962-1ac7-47ca-bb03-af8e4b37ca13-00-2fkwvfqogf4hm.spock.replit.dev/auth/google/callback"
 
 [workflows]
 runButton = "Project"
@@ -73,6 +75,10 @@ externalPort = 8000
 [[ports]]
 localPort = 43687
 externalPort = 3000
+
+[[ports]]
+localPort = 44249
+externalPort = 3001
 
 [deployment]
 deploymentTarget = "static"
