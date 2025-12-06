@@ -35,7 +35,7 @@ export default function LoginPage() {
   };
 
   const handleGoogleLogin = () => {
-    const clientId = "648404285478-6qnpffoeaavpihc14lf8ba1p3l0s09cf.apps.googleusercontent.com";
+    const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
     const redirectUri = `${window.location.origin}/auth/google/callback`;
     const scope = "email profile";
 

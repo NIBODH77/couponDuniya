@@ -142,7 +142,7 @@ uvicorn app.main:app --reload  # Will run on port 8000
 ### Quick Start
 ```bash
 cd frontend
-npm run dev  # Runs on http://localhost:3000
+npm run dev  # Runs on http://localhost:5000
 ```
 
 **Next**: Create pages and components according to `docs/04-FRONTEND-ARCHITECTURE.md`
@@ -296,7 +296,7 @@ redis-cli FLUSHALL
 
 | Service | Port | URL |
 |---------|------|-----|
-| Frontend (Next.js) | 3000 | http://localhost:3000 |
+| Frontend (Next.js) | 3000 | http://localhost:5000 |
 | Redirector (Bun) | 3001 | http://localhost:3001 |
 | Webhooks (Bun) | 3002 | http://localhost:3002 |
 | Backend API (FastAPI) | 8000 | http://localhost:8000 |

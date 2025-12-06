@@ -22,8 +22,8 @@ class Settings(BaseSettings):
     SMS_ENABLED: bool = False  # Enable in production
     
     # Google OAuth
-    GOOGLE_CLIENT_ID: str = ""
-    GOOGLE_CLIENT_SECRET: str = ""
+    GOOGLE_CLIENT_ID: str = "GOOGLE_CLIENT_ID"
+    GOOGLE_CLIENT_SECRET: str = "GOOGLE_CLIENT_SECRET"
     GOOGLE_REDIRECT_URI: str = "http://localhost:5000/auth/google/callback"
     
     # Razorpay Payment Gateway
@@ -48,7 +48,7 @@ class Settings(BaseSettings):
     ADMITAD_TOKEN: str = ""  # OAuth token for Admitad API
     VCOMMISSION_API_KEY: str = ""
     CUELINKS_API_KEY: str = ""
-    FRONTEND_BASE_URL: str = "http://localhost:3000"
+    FRONTEND_BASE_URL: str = "http://localhost:5000"
     ADMIN_IP_WHITELIST: str = ""  # Comma-separated list of allowed IPs for admin endpoints
     SENTRY_DSN: str = ""
     SENTRY_ENVIRONMENT: str = "development"

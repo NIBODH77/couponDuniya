@@ -17,7 +17,7 @@ uvicorn app.main:app --reload
 ```bash
 cd frontend
 npm run dev
-# → http://localhost:3000
+# → http://localhost:5000
 ```
 
 **Terminal 3 - Redirector Service**
@@ -513,7 +513,7 @@ git push
 
 | Service | URL |
 |---------|-----|
-| Frontend | http://localhost:3000 |
+| Frontend | http://localhost:5000 |
 | Backend API | http://localhost:8000 |
 | API Docs | http://localhost:8000/docs |
 | Redirector | http://localhost:3001 |

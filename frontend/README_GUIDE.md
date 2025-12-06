@@ -124,7 +124,7 @@ npm run dev
 bun dev
 ```
 
-Application will be available at: `http://localhost:3000`
+Application will be available at: `http://localhost:5000`
 
 ## Environment Variables
 
